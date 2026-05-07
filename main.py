@@ -1,6 +1,8 @@
 import time
 import random
 from datetime import datetime
+import json # Tambahkan ini untuk mengelola file JSON
+import os   # Tambahkan ini untuk mengecek apakah file ada
 
 # ===============================
 # CLASS NASABAH (Entitas Data)
@@ -17,6 +19,18 @@ class nasabah():
         self.__riwayat_transaksi = []
 
         self.catat_transaksi("Setoran Awal", 0, saldo_awal)
+
+    def to_dict(self):
+        return {
+        "nama" : self.__nama,
+        "nik" : self.__nik,
+        "alamat" : self.__alamat,
+        "nama_ibu" : self.__nama_ibu,
+        "saldo" : self.__saldo,
+        "norek" : self.__norek,
+        "riwayat" : self.__riwayat_transaksi
+        }
+
 
     @property
     def nama(self) : return self.__nama
@@ -53,7 +67,40 @@ class nasabah():
 
 class bank:
     def __init__(self):
+        #siapkan wadah kosong
         self.__data_nasabah = {}
+        self.file_database = "users.json" #tentukan nama filenya
+        self.load_data() #buka file jsonnya
+
+    def load_data(self):
+        #cek dulu apa filenya jsonnya sudah pernah dibuat
+        if os.path.exists(self.file_database):
+            with open (self.file_database, "r") as file:
+                data_impor = json.load(file)
+
+                #Bangkitkan kembali dictionary menjadi objek Nasabah
+                for norek, data in data_impor.items():
+                    #Buat wujud nasabah baru berdasarkan data JSON
+                    nasabah_data = nasabah(
+                        data["nama"], data["nik"], data["alamat"], data["nama_ibu"], data["saldo"], data["norek"]
+                    )
+                # Timpa riwayat transaksinya dengan yang dari JSON
+                nasabah_data._nasabah__riwayat_transaksi = data["riwayat"]
+
+                # Masukkan kembali ke memori bank
+                self.__data_nasabah[norek] = nasabah_data
+
+    def save_data(self):
+        data_ekspor = {}
+        # 2. Loop semua nasabah, ubah objeknya jadi dictionary
+        for norek, objek_nasabah in self.__data_nasabah.items():
+            data_ekspor[norek] = objek_nasabah.to_dict()
+
+        # 3. Tulis ke file JSON
+        with open(self.file_database, "w") as file:
+            json.dump(data_ekspor, file, indent=4) #indent 4 agar rapih dibuka di teks editor
+
+
 
     def generate_norek(self):
         while True:
@@ -105,13 +152,17 @@ class AplikasiBank():
                 saldo_awal = float(input("Masukkan Saldo Awal : "))
 
                 norek_baru = self.mesin_bank.tambah_nasabah_baru(nama, nik, alamat, nama_ibu, saldo_awal)
+                self.mesin_bank.save_data()
                 print(f"\n✅ SUKSES! Nasabah a/n {nama} terdaftar dengan NOREK: {norek_baru}")
+                time.sleep(1)
             
             elif pilihan == '2':
                 print("Keluar dari Panel Admin...")
+                time.sleep(1)
                 break
             else:
                 print("Pilihan tidak valid")
+                time.sleep(2)
 
     # --- PANEL NASABAH ---
     def menu_nasabah(self):
@@ -143,22 +194,29 @@ class AplikasiBank():
                 if jumlah > 0:
                     akun.saldo += jumlah
                     akun.catat_transaksi("Setor Tunai", 0, jumlah)
+                    self.mesin_bank.save_data()
                     print(f"✅ Setoran berhasil! Saldo sekarang: Rp{akun.saldo:,.2f}")
+                    time.sleep(1)
                 else:
                     print("Nominal harus lebih dari 0")
+                    time.sleep(1)
 
             elif pilihan == '2':
                 while True:
                     jumlah = float(input("Masukkan nominal yang ditarik: "))
                     if jumlah > akun.saldo:
                         print("❌ Saldo tidak mencukupi! Silakan ulangi.")
+                        time.sleep(1)
                     elif jumlah <= 0:
                         print("Nominal tidak valid")
+                        time.sleep(1)
                         break
                     else:
                         akun.saldo -= jumlah
                         akun.catat_transaksi("Tarik Tunai", jumlah, 0)
+                        self.mesin_bank.save_data()
                         print(f"✅ Penarikan berhasil! Saldo sekarang: Rp {akun.saldo:,.2f}")
+                        time.sleep(1)
                         break
 
             elif pilihan == '3':
